@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROBOTIS K1 (AI Sapiens) × Isaac Sim 5.1 — 춤·보행 정책 + Xbox 조종 세팅 가이드</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1f2328; --muted: #5d6470; --line: #e3e0d8;
+    --card: #ffffff; --code-bg: #f3f1ec; --accent: #2457c5; --warn-bg: #fff6e0; --warn-line: #e6b94a;
+    --ok-bg: #eaf6ee; --ok-line: #6bb37f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --fg: #e7e9ee; --muted: #9aa2ae; --line: #2c3038;
+      --card: #1d2026; --code-bg: #23272e; --accent: #7aa2ff; --warn-bg: #2d2717; --warn-line: #8a6d24;
+      --ok-bg: #18291e; --ok-line: #3f7a52;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.7 "Pretendard", "Noto Sans KR", system-ui, -apple-system, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 24px 96px; }
+  h1 { font-size: 1.9rem; line-height: 1.3; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 32px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.08rem; margin: 28px 0 8px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font: 0.88em/1.5 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px 16px; overflow-x: auto; font: 0.86rem/1.55 "JetBrains Mono", ui-monospace, monospace; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 8px; font-size: 0.94rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .note { border-left: 4px solid var(--warn-line); background: var(--warn-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 16px 0; }
+  .ok { border-left: 4px solid var(--ok-line); background: var(--ok-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 16px 0; }
+  nav.toc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 20px; }
+  nav.toc ol { margin: 0; padding-left: 20px; }
+  .step { counter-increment: step; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 3px 0; }
+  .small { font-size: 0.88rem; color: var(--muted); }
+  .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin: 16px 0; }
+  @media (max-width: 640px) { .gallery { grid-template-columns: 1fr; } }
+  figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  figure img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+  figcaption { padding: 8px 12px; font-size: 0.9rem; color: var(--muted); }
+  figcaption strong { color: var(--fg); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>ROBOTIS K1 (AI Sapiens) × Isaac Sim 5.1<br>춤·보행 정책 물리 시뮬레이션 + Xbox 조종 세팅 가이드</h1>
+<p class="sub">작성 2026-12-04 · ROBOTIS GitHub에 공개된 URDF, ONNX 정책, 모션 CSV, 설정 파일만 사용합니다.</p>
+
+<nav class="toc">
+  <strong>목차</strong>
+  <ol>
+    <li><a href="#result">완성된 결과</a></li>
+    <li><a href="#env">테스트한 환경</a></li>
+    <li><a href="#links">다운로드 링크 모음</a></li>
+    <li><a href="#s1">1단계 — Isaac Sim 5.1 설치</a></li>
+    <li><a href="#s2">2단계 — ROBOTIS ai_sapiens 받기</a></li>
+    <li><a href="#s3">3단계 — URDF → USD 변환과 모션 재생 (k1_dance.py)</a></li>
+    <li><a href="#s4">4단계 — 정책 물리 시뮬레이션 (k1_policy.py)</a></li>
+    <li><a href="#s5">5단계 — Xbox 컨트롤러 연결</a></li>
+    <li><a href="#pitfalls">막혔던 부분과 해결법</a></li>
+    <li><a href="#how">정책 입출력 구조 (참고)</a></li>
+    <li><a href="#servo">서보(액추에이터) 정보</a></li>
+    <li><a href="#limits">한계와 남은 일</a></li>
+  </ol>
+</nav>
+
+<h2 id="result">1. 완성된 결과</h2>
+<ul>
+  <li><strong>모션 재생</strong> (<code>k1_dance.py</code>): 물리 없이 dance1, dance2, squat 모션 CSV를 관절 값 그대로 재생합니다.</li>
+  <li><strong>정책 물리 시뮬레이션</strong> (<code>k1_policy.py</code>): ROBOTIS가 공개한 <code>policy.onnx</code>가 실제 서보처럼 관절 토크(PD)를 걸어 K1을 움직입니다. 넘어질 수도 있는 진짜 물리 시뮬레이션입니다.</li>
+  <li><strong>Xbox 조종</strong>: 스틱으로 걷기를 조종하고, 버튼으로 춤을 시작합니다. 춤이 끝나면 걷기 정책으로 자동 복귀합니다.</li>
+</ul>
+
+<h3>실행 화면</h3>
+<div class="gallery">
+  <figure>
+    <img src="images/walk.webp" alt="K1이 걷기 정책으로 서 있는 Isaac Sim 화면">
+    <figcaption><strong>walk</strong> · Xbox 컨트롤러로 조종 중인 걷기 정책</figcaption>
+  </figure>
+  <figure>
+    <img src="images/dance1.jpg" alt="K1이 dance1 정책으로 한쪽 다리를 들고 팔을 올린 모습">
+    <figcaption><strong>dance1</strong> · 시작 2.5초 지점</figcaption>
+  </figure>
+  <figure>
+    <img src="images/dance2.jpg" alt="K1이 dance2 정책으로 다리를 넓게 벌린 모습">
+    <figcaption><strong>dance2</strong> · 시작 2.5초 지점</figcaption>
+  </figure>
+  <figure>
+    <img src="images/squat.jpg" alt="K1이 squat 정책으로 팔을 앞으로 뻗고 깊게 앉은 모습">
+    <figcaption><strong>squat</strong> · 시작 3초, 가장 낮게 앉은 지점</figcaption>
+  </figure>
+</div>
+<p class="small">모두 ONNX 정책이 관절 토크로 움직이는 물리 시뮬레이션 화면입니다. walk는 GUI 실행 화면을, dance1·dance2·squat는 <code>--shot</code> 옵션으로 렌더링한 이미지를 썼습니다.</p>
+
+<h3>검증 결과 (화면 없는 headless 테스트)</h3>
+<table>
+  <tr><th>정책</th><th>결과</th></tr>
+  <tr><td>dance1, dance2</td><td>끝까지 춘 뒤 걷기로 전환, 넘어지지 않음</td></tr>
+  <tr><td>squat</td><td>골반이 0.57m까지 내려갔다가 다시 일어섬</td></tr>
+  <tr><td>걷기, 전진 0.5 m/s 명령</td><td class="num">5초 동안 2.45m 이동 (약 0.5 m/s)</td></tr>
+  <tr><td>Xbox 실제 조종</td><td>GUI에서 걷기 확인</td></tr>
+</table>
+
+<h2 id="env">2. 테스트한 환경</h2>
+<table>
+  <tr><th>항목</th><th>버전</th></tr>
+  <tr><td>OS</td><td>Ubuntu 24.04.5 LTS</td></tr>
+  <tr><td>GPU / 드라이버</td><td>RTX 5070 Ti Laptop / NVIDIA 580.178.04</td></tr>
+  <tr><td>Isaac Sim</td><td>5.1.0 (pip 설치, conda Python 3.11.18)</td></tr>
+  <tr><td>추가 Python 패키지</td><td>onnxruntime 1.32.0, pygame 2.6.1 (scipy 1.15.3, numpy 1.26.0은 Isaac Sim에 포함)</td></tr>
+  <tr><td>ROBOTIS ai_sapiens</td><td>커밋 <code>30631037</code> (2026-11-23)</td></tr>
+  <tr><td>컨트롤러</td><td>Xbox Series X|S Controller (Linux <code>xpad</code> 드라이버)</td></tr>
+</table>
+
+<h2 id="links">3. 다운로드 링크 모음</h2>
+<p class="small">ROBOTIS 파일 링크는 이 가이드를 만든 커밋 <code>30631037</code>에 고정했습니다. 최신 버전은 <code>main</code> 브랜치에서 확인하세요.</p>
+
+<h3>ROBOTIS 저장소</h3>
+<table>
+  <tr><th>무엇</th><th>링크</th></tr>
+  <tr><td>K1 메인 저장소 (URDF, 정책, 실행 코드)</td><td><a href="https://github.com/ROBOTIS-GIT/ai_sapiens">github.com/ROBOTIS-GIT/ai_sapiens</a></td></tr>
+  <tr><td>Isaac Lab 학습 환경 (액추에이터 값 참고)</td><td><a href="https://github.com/ROBOTIS-GIT/cyclo_lab">github.com/ROBOTIS-GIT/cyclo_lab</a></td></tr>
+  <tr><td>MuJoCo 학습 환경</td><td><a href="https://github.com/ROBOTIS-GIT/cyclo_mjlab">github.com/ROBOTIS-GIT/cyclo_mjlab</a></td></tr>
+</table>
+
+<h3>ai_sapiens 안에서 실제로 쓰는 파일</h3>
+<table>
+  <tr><th>파일</th><th>용도</th></tr>
+  <tr><td><a href="https://github.com/ROBOTIS-GIT/ai_sapiens/blob/30631037c58b9bfdb20044bfb5670f1c754c600e/ai_sapiens_description/urdf/k1_rev1/k1.urdf">urdf/k1_rev1/k1.urdf</a></td><td>로봇 모델 (USD로 변환)</td></tr>
+  <tr><td><a href="https://github.com/ROBOTIS-GIT/ai_sapiens/tree/30631037c58b9bfdb20044bfb5670f1c754c600e/ai_sapiens_description/meshes/k1_rev1">meshes/k1_rev1/</a></td><td>링크 메시(STL)</td></tr>
+  <tr><td><a href="https://github.com/ROBOTIS-GIT/ai_sapiens/tree/30631037c58b9bfdb20044bfb5670f1c754c600e/ai_sapiens_sim2real/assets/k1/mimic/dance1">assets/k1/mimic/dance1/</a></td><td>dance1 정책(<code>policy.onnx</code>), 모션(<code>dance1.csv</code>), 설정(<code>sim2real.yaml</code>)</td></tr>
+  <tr><td><a href="https://github.com/ROBOTIS-GIT/ai_sapiens/tree/30631037c58b9bfdb20044bfb5670f1c754c600e/ai_sapiens_sim2real/assets/k1/mimic/dance2">assets/k1/mimic/dance2/</a></td><td>dance2 정책, 모션, 설정</td></tr>
+  <tr><td><a href="https://github.com/ROBOTIS-GIT/ai_sapiens/tree/30631037c58b9bfdb20044bfb5670f1c754c600e/ai_sapiens_sim2real/assets/k1/mimic/squat">assets/k1/mimic/squat/</a></td><td>squat 정책, 모션, 설정</td></tr>
+  <tr><td><a href="https://github.com/ROBOTIS-GIT/ai_sapiens/tree/30631037c58b9bfdb20044bfb5670f1c754c600e/ai_sapiens_sim2real/assets/k1/locomotion/velocity/walk_default">assets/k1/locomotion/velocity/walk_default/</a></td><td>걷기 정책과 설정</td></tr>
+  <tr><td><a href="https://github.com/ROBOTIS-GIT/ai_sapiens/blob/30631037c58b9bfdb20044bfb5670f1c754c600e/ai_sapiens_sim2real/config/k1_config.yaml">config/k1_config.yaml</a></td><td>CSV 관절 순서(<code>robot_joint_order</code>), 모션 fps 50</td></tr>
+  <tr><td><a href="https://github.com/ROBOTIS-GIT/ai_sapiens/blob/30631037c58b9bfdb20044bfb5670f1c754c600e/ai_sapiens_sim2real/src/observation/observations.cpp">src/observation/observations.cpp</a></td><td>정책 관측값 계산 방식 (Python으로 옮긴 원본)</td></tr>
+  <tr><td><a href="https://github.com/ROBOTIS-GIT/ai_sapiens/blob/30631037c58b9bfdb20044bfb5670f1c754c600e/ai_sapiens_sim2real/src/policy/mimic/mimic_policy_runtime.cpp">src/policy/mimic/mimic_policy_runtime.cpp</a></td><td>춤 시작 시 방향 맞추기(heading alignment)</td></tr>
+  <tr><td><a href="https://github.com/ROBOTIS-GIT/cyclo_lab/blob/main/source/cyclo_lab/cyclo_lab/assets/robots/K1_rev1.py">cyclo_lab …/K1_rev1.py</a></td><td>모터 armature, 최대 토크·속도 값</td></tr>
+</table>
+
+<h3>설치용 링크</h3>
+<table>
+  <tr><th>무엇</th><th>링크</th></tr>
+  <tr><td>Miniforge (conda)</td><td><a href="https://github.com/conda-forge/miniforge">github.com/conda-forge/miniforge</a></td></tr>
+  <tr><td>Isaac Sim pip 패키지 저장소</td><td><a href="https://pypi.nvidia.com">pypi.nvidia.com</a></td></tr>
+  <tr><td>Isaac Sim pip 설치 문서</td><td><a href="https://docs.isaacsim.omniverse.nvidia.com/5.1.0/installation/install_python.html">docs.isaacsim.omniverse.nvidia.com — Python 설치</a></td></tr>
+  <tr><td>onnxruntime</td><td><a href="https://pypi.org/project/onnxruntime/">pypi.org/project/onnxruntime</a></td></tr>
+  <tr><td>pygame (컨트롤러 입력)</td><td><a href="https://pypi.org/project/pygame/">pypi.org/project/pygame</a></td></tr>
+</table>
+
+<h2 id="s1">4. 1단계 — Isaac Sim 5.1 설치</h2>
+<p>Isaac Sim 5.1은 Python 3.11이 필요합니다. 다른 환경과 섞이지 않게 전용 conda 환경을 만듭니다.</p>
+<pre><code>mkdir -p ~/omx_isaac51 && cd ~/omx_isaac51
+~/miniforge3/bin/conda create -y -p ~/omx_isaac51/env python=3.11
+~/omx_isaac51/env/bin/python -m pip install --upgrade pip
+~/omx_isaac51/env/bin/python -m pip install "isaacsim[all,extscache]==5.1.0" --extra-index-url https://pypi.nvidia.com</code></pre>
+
+<p>정책 실행과 컨트롤러 입력에 필요한 패키지를 추가합니다.</p>
+<pre><code>~/omx_isaac51/env/bin/pip install onnxruntime pygame</code></pre>
+
+<p>노트북처럼 GPU가 둘인 경우 NVIDIA GPU로 실행하도록 환경 변수 파일을 만들어 둡니다. 매번 실행 전에 <code>source</code> 합니다.</p>
+<pre><code>cat > ~/omx_isaac51/gpu_env.sh &lt;&lt;'EOF'
+export OMNI_KIT_ACCEPT_EULA=yes
+export __NV_PRIME_RENDER_OFFLOAD=1
+export __GLX_VENDOR_LIBRARY_NAME=nvidia
+export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json
+EOF</code></pre>
+<p class="small"><code>OMNI_KIT_ACCEPT_EULA=yes</code>는 NVIDIA Omniverse 라이선스에 동의한다는 뜻입니다. 라이선스를 먼저 읽어 보세요.</p>
+
+<h2 id="s2">5. 2단계 — ROBOTIS ai_sapiens 받기</h2>
+<p>저장소 전체는 크기 때문에, 필요한 폴더만 받는 sparse checkout을 씁니다(약 40MB).</p>
+<pre><code>mkdir -p ~/github/omx-k1 && cd ~/github/omx-k1
+git clone --depth 1 --filter=blob:none --sparse https://github.com/ROBOTIS-GIT/ai_sapiens.git
+cd ai_sapiens
+git sparse-checkout set \
+  ai_sapiens_description/urdf \
+  ai_sapiens_description/meshes/k1_rev1 \
+  ai_sapiens_sim2real/assets/k1/mimic/dance1 \
+  ai_sapiens_sim2real/assets/k1/mimic/dance2 \
+  ai_sapiens_sim2real/assets/k1/mimic/squat \
+  ai_sapiens_sim2real/assets/k1/locomotion \
+  ai_sapiens_sim2real/config</code></pre>
+<p class="small">관측값 계산 코드를 직접 읽어 보려면 <code>ai_sapiens_sim2real/src/observation</code>, <code>ai_sapiens_sim2real/src/policy</code>도 추가하세요. 실행에는 필요 없습니다.</p>
+
+<p>최종 폴더 구조는 다음과 같습니다.</p>
+<pre><code>~/github/omx-k1/
+├── ai_sapiens/            # ROBOTIS 저장소 (sparse)
+├── k1_dance.py            # URDF→USD 변환 + 모션 재생
+├── k1_policy.py           # ONNX 정책 물리 시뮬레이션 + Xbox 조종
+├── images/                # 이 문서의 실행 화면
+└── usd/                   # k1_dance.py가 처음 실행될 때 생성
+    ├── k1_rev1.usd
+    └── configuration/</code></pre>
+
+<h3>CSV 모션 파일 형식</h3>
+<p>헤더가 없고, 한 줄이 1프레임(50fps, 0.02초)입니다. 열 30개는 다음 순서입니다.</p>
+<ul>
+  <li>0–2: 골반 위치 x, y, z (m)</li>
+  <li>3–6: 골반 자세 쿼터니언 <strong>x, y, z, w</strong> 순서 (Isaac Sim은 w, x, y, z 순서라 바꿔야 함)</li>
+  <li>7–29: 관절 23개 각도(rad). 순서는 <code>k1_config.yaml</code>의 <code>robot_joint_order</code> = URDF 순서</li>
+</ul>
+
+<h2 id="s3">6. 3단계 — URDF → USD 변환과 모션 재생 (k1_dance.py)</h2>
+<p>GitHub에는 K1 USD 파일이 없고 URDF만 있습니다. <code>k1_dance.py</code>가 처음 실행될 때 Isaac Sim 내장 URDF 변환기로 <code>usd/k1_rev1.usd</code>를 만듭니다. URDF 안의 <code>package://ai_sapiens_description/</code> 경로는 로컬 경로로 바꾼 사본(<code>k1_abs.urdf</code>)을 만들어 변환합니다.</p>
+
+<p>변환 설정:</p>
+<ul>
+  <li><code>merge_fixed_joints = False</code> (발바닥 접촉 구 등 고정 링크 유지)</li>
+  <li><code>fix_base = False</code> (몸통을 공중에 고정하지 않음)</li>
+  <li><code>self_collision = False</code></li>
+</ul>
+
+<p>실행:</p>
+<pre><code>cd ~/github/omx-k1 && source ~/omx_isaac51/gpu_env.sh
+~/omx_isaac51/env/bin/python k1_dance.py dance1     # dance2, squat 도 가능</code></pre>
+<p>매 프레임 골반 위치·자세와 관절 23개 값을 그대로 덮어쓰는 방식입니다. 물리는 무시되므로 "모션이 어떻게 생겼는지" 보는 용도입니다.</p>
+
+<h2 id="s4">7. 4단계 — 정책 물리 시뮬레이션 (k1_policy.py)</h2>
+<p>ROBOTIS는 공개 ONNX 정책을 ROS 2 + C++(<code>ai_sapiens_sim2real</code>)로 실행합니다. Isaac Sim용 실행기는 공개돼 있지 않아서, 공식 C++ 코드의 관측값 계산을 Python으로 그대로 옮겼습니다.</p>
+
+<pre><code>cd ~/github/omx-k1 && source ~/omx_isaac51/gpu_env.sh
+~/omx_isaac51/env/bin/python k1_policy.py walk       # 걷기 (Xbox로 조종)
+~/omx_isaac51/env/bin/python k1_policy.py dance1     # dance1 → 끝나면 걷기로 전환</code></pre>
+
+<h3>옵션</h3>
+<table>
+  <tr><th>옵션</th><th>설명</th></tr>
+  <tr><td><code>dance1 | dance2 | squat | walk</code></td><td>시작 정책 (기본 dance1)</td></tr>
+  <tr><td><code>--cmd 0.5,0,0</code></td><td>컨트롤러 없이 고정 걷기 명령 (전진 m/s, 옆 m/s, 회전 rad/s)</td></tr>
+  <tr><td><code>--headless</code></td><td>화면 없이 실행, 1초마다 위치 출력</td></tr>
+  <tr><td><code>--seconds 10</code></td><td>시뮬레이션 10초 후 종료</td></tr>
+  <tr><td><code>--shot a.png --shot-at 2.5</code></td><td>2.5초 지점 장면을 1600×900 이미지로 저장하고 종료 (<code>--headless</code>와 함께 쓰면 창 없이 캡처)</td></tr>
+  <tr><td><code>K1_DBG=1</code> (환경 변수)</td><td>관절 게인, 최대 토크, 질량, 드라이브 타입 출력</td></tr>
+  <tr><td><code>K1_NOPOLICY=1</code> (환경 변수)</td><td>정책 없이 기본 자세만 PD로 유지 (물리 설정 점검용)</td></tr>
+</table>
+
+<h3>시뮬레이션 설정</h3>
+<ul>
+  <li>정책 50Hz(0.02초), 물리 200Hz (정책 1번당 물리 4스텝)</li>
+  <li>관절 PD 게인: 각 정책의 <code>sim2real.yaml</code> → <code>joint_properties</code>의 stiffness / damping. 정책을 바꿀 때마다 다시 적용</li>
+  <li>관절 armature(모터 회전 관성): cyclo_lab <code>K1_rev1.py</code> 값 (고관절·무릎 0.0194, 발목·허리 0.01, 팔 0.0056)</li>
+  <li>최대 토크: URDF <code>&lt;limit effort&gt;</code> 값 그대로 (다리 96.9 Nm, 팔 47.3 Nm)</li>
+  <li>춤이 끝나면 걷기 정책으로 전환 (<code>k1_config.yaml</code>의 <code>on_complete: Velocity</code>와 같은 동작)</li>
+</ul>
+
+<h2 id="s5">8. 5단계 — Xbox 컨트롤러 연결</h2>
+<p>USB나 블루투스로 연결하면 Ubuntu 기본 <code>xpad</code> 드라이버가 잡습니다. 연결 확인:</p>
+<pre><code>grep -i xbox /proc/bus/input/devices      # "Microsoft Xbox Series S|X Controller" 가 보이면 OK
+ls /dev/input/js0</code></pre>
+<p><code>k1_policy.py</code>를 실행했을 때 터미널에 <code>[k1] gamepad: Xbox Series X Controller</code>가 뜨면 인식된 것입니다.</p>
+
+<h3>조작 매핑</h3>
+<table>
+  <tr><th>입력</th><th>동작</th><th>pygame 번호</th></tr>
+  <tr><td>왼쪽 스틱 위/아래</td><td class="num">전진 최대 1.0 m/s / 후진 최대 0.5 m/s</td><td>axis 1</td></tr>
+  <tr><td>왼쪽 스틱 좌/우</td><td class="num">옆걸음 최대 0.3 m/s</td><td>axis 0</td></tr>
+  <tr><td>오른쪽 스틱 좌/우</td><td class="num">제자리 회전 최대 1.0 rad/s</td><td>axis 3</td></tr>
+  <tr><td>A</td><td>dance1</td><td>button 0</td></tr>
+  <tr><td>B</td><td>dance2</td><td>button 1</td></tr>
+  <tr><td>X</td><td>squat</td><td>button 2</td></tr>
+  <tr><td>Y</td><td>걷기 모드로 복귀</td><td>button 3</td></tr>
+</table>
+<p class="small">최대 속도는 걷기 정책이 학습된 범위(<code>walk_default/params/sim2real.yaml</code>의 <code>commands.base_velocity.ranges</code>)에 맞췄습니다. 스틱 12% 이내 움직임은 무시합니다(데드존).</p>
+
+<h2 id="pitfalls">9. 막혔던 부분과 해결법</h2>
+
+<div class="note">
+  <strong>① 정책을 켜면 0.5초 만에 넘어짐 → 관절 드라이브 타입 문제</strong><br>
+  Isaac Sim URDF 변환기는 관절 드라이브를 <code>acceleration</code> 타입으로 만듭니다. 이 타입에서는 게인이 토크가 아니라 가속도로 해석돼서, 정책이 학습한 PD 토크와 전혀 다르게 움직입니다. 정책 없이 기본 자세만 PD로 잡아도(<code>K1_NOPOLICY=1</code>) 무너지는 것으로 정책 문제가 아님을 확인했습니다.<br>
+  <strong>해결</strong>: 시뮬레이션 시작 전에 모든 관절의 <code>drive:angular:physics:type</code>을 <code>force</code>로 바꿉니다. <code>k1_policy.py</code>에 들어가 있습니다.
+</div>
+
+<div class="note">
+  <strong>② CSV 쿼터니언 순서</strong><br>
+  CSV는 x, y, z, w 순서이고 Isaac Sim API는 w, x, y, z 순서입니다. 순서를 바꾸지 않으면 로봇이 누운 채로 재생됩니다.
+</div>
+
+<div class="note">
+  <strong>③ 관절 순서가 세 가지</strong><br>
+  CSV 열 순서(URDF 순서), 정책 관절 순서(<code>policy_joints</code>, 좌우 교대), Isaac Sim 관절 순서가 다릅니다. 모두 관절 <strong>이름</strong>으로 매칭합니다.
+</div>
+
+<div class="note">
+  <strong>④ "redred" 댄스는 공개돼 있지 않음</strong><br>
+  ROBOTIS 공개 저장소에 있는 K1 모션은 dance1, dance2, squat 세 개뿐입니다. 비공개 모션 CSV를 구하면 같은 형식(30열, 헤더 없음)이라 <code>assets/k1/mimic/&lt;이름&gt;/params/&lt;이름&gt;.csv</code>에 두면 재생할 수 있습니다. 정책 물리 실행에는 그 모션으로 학습된 <code>policy.onnx</code>가 따로 필요합니다.
+</div>
+
+<div class="note">
+  <strong>⑤ Isaac Sim 창이 두 개 뜸</strong><br>
+  이전 Isaac Sim 프로세스가 종료 신호를 무시하고 남는 경우가 있습니다. 새로 띄우기 전에 확인하고, 남아 있으면 강제 종료합니다.
+  <pre><code>pgrep -af "k1_polic[y]|k1_danc[e]"
+kill -9 &lt;PID&gt;</code></pre>
+</div>
+
+<h2 id="how">10. 정책 입출력 구조 (참고)</h2>
+
+<h3>춤 정책 (dance1, dance2, squat) — 관측 124개</h3>
+<table>
+  <tr><th>항목</th><th>크기</th><th>내용</th></tr>
+  <tr><td>motion_command</td><td class="num">46</td><td>현재 프레임 기준 관절 각도 23 + 관절 속도 23 (CSV를 중앙 차분해서 계산)</td></tr>
+  <tr><td>motion_anchor_ori_b</td><td class="num">6</td><td>기준 몸통 자세 대비 실제 몸통 자세 차이 (회전 행렬 6개 원소)</td></tr>
+  <tr><td>base_ang_vel</td><td class="num">3</td><td>골반 각속도 (몸체 좌표계)</td></tr>
+  <tr><td>joint_pos_rel</td><td class="num">23</td><td>현재 관절 각도 − 기본 자세</td></tr>
+  <tr><td>joint_vel_rel</td><td class="num">23</td><td>현재 관절 속도</td></tr>
+  <tr><td>last_action</td><td class="num">23</td><td>직전 정책 출력</td></tr>
+</table>
+<p class="small">몸통 자세 = 골반 자세 × 허리 yaw 회전. 춤을 시작할 때 기준 모션과 실제 로봇의 방향(yaw)을 맞춥니다(heading alignment).</p>
+
+<h3>걷기 정책 (walk_default) — 관측 390개</h3>
+<p>아래 6개 항목 × 최근 5프레임 히스토리(오래된 것 → 최신 순, 항목별로 묶음).</p>
+<table>
+  <tr><th>항목</th><th>크기 × 5</th><th>스케일</th></tr>
+  <tr><td>base_ang_vel</td><td class="num">3</td><td>0.2</td></tr>
+  <tr><td>projected_gravity</td><td class="num">3</td><td>1.0</td></tr>
+  <tr><td>velocity_commands (컨트롤러 입력)</td><td class="num">3</td><td>1.0</td></tr>
+  <tr><td>joint_pos_rel</td><td class="num">23</td><td>1.0</td></tr>
+  <tr><td>joint_vel_rel</td><td class="num">23</td><td>0.05</td></tr>
+  <tr><td>last_action</td><td class="num">23</td><td>1.0</td></tr>
+</table>
+
+<h3>출력 (공통)</h3>
+<p>관절 23개 목표 각도 = <code>offset + scale × 정책 출력</code>. offset과 scale은 각 정책의 <code>sim2real.yaml</code> → <code>actions.joint_pos</code>에 있습니다. 걷기 정책은 출력을 ±5로 자릅니다.</p>
+
+<h2 id="servo">11. 서보(액추에이터) 정보</h2>
+<table>
+  <tr><th>부위</th><th>모델</th><th>최대 토크</th><th>최대 속도</th></tr>
+  <tr><td>고관절(pitch/roll/yaw), 무릎, 발목 pitch, 허리</td><td>QC080-240-R020-RE</td><td class="num">96.9 Nm</td><td class="num">110 rpm</td></tr>
+  <tr><td>어깨, 팔꿈치, 손목, 발목 roll</td><td>QC060-200-R020-RE</td><td class="num">47.3 Nm</td><td class="num">200 rpm</td></tr>
+</table>
+<ul>
+  <li>실제 로봇 통신: 다이나믹셀 프로토콜(<code>dynamixel_hardware_interface</code>), UDP <code>192.168.200.200:5003</code>, 6 Mbps. 출처: <a href="https://github.com/ROBOTIS-GIT/ai_sapiens/tree/30631037c58b9bfdb20044bfb5670f1c754c600e/ai_sapiens_description/ros2_control/k1_rev1">ros2_control/k1_rev1/*.xacro</a></li>
+  <li>명령: 위치 + 피드포워드 토크 + P/D 게인 / 상태: 위치, 속도, 토크</li>
+</ul>
+
+<h2 id="limits">12. 한계와 남은 일</h2>
+<ul>
+  <li>Python 포팅은 공식 C++ 코드를 읽고 옮긴 것이라, 공식 실행기와 수치가 완전히 같은지는 비교하지 않았습니다.</li>
+  <li>발 마찰, 접촉 파라미터는 Isaac Sim 기본값입니다. 학습 환경(MuJoCo / Isaac Lab)과 다를 수 있습니다.</li>
+  <li>걷기 정책은 <code>walk_default</code>만 연결했습니다. <code>walk_natural</code>은 gait_phase 관측이 추가로 필요해서 아직 넣지 않았습니다.</li>
+  <li>공식 실행 경로(ROS 2 Jazzy + MuJoCo + <code>ai_sapiens_sim2real</code>)는 시도하지 않았습니다. 공식 조종 입력은 DualSense, 키보드, RadioMaster만 있습니다.</li>
+</ul>
+
+</main>
+</body>
+</html>
